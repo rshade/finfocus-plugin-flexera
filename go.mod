@@ -1,9 +1,9 @@
 module github.com/rshade/finfocus-plugin-flexera
 
-go 1.27.1
+go 1.27.3
 
 require (
-	github.com/flexera-public/unified-go-client v0.0.0-20261001183948-92b58ffbc17f
+	github.com/flexera-public/unified-go-client v0.0.0-20261207191809-bcba012c4966
 	github.com/rshade/finfocus-spec v0.7.5
 	github.com/stretchr/testify v1.12.1
 	google.golang.org/grpc v1.84.0
@@ -27,7 +27,7 @@ require (
 	github.com/mattn/go-colorable v0.1.14 // indirect
 	github.com/mattn/go-isatty v0.0.20 // indirect
 	github.com/munnerz/goautoneg v0.0.0-20191010083416-a7dc8b61c822 // indirect
-	github.com/oapi-codegen/runtime v1.7.0 // indirect
+	github.com/oapi-codegen/runtime v1.10.0 // indirect
 	github.com/prometheus/client_golang v1.24.1 // indirect
 	github.com/prometheus/client_model v0.6.3 // indirect
 	github.com/prometheus/common v0.70.1 // indirect
