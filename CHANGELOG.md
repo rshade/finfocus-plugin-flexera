@@ -1,5 +1,15 @@
 # Changelog
 
+## [0.1.3](https://github.com/rshade/finfocus-plugin-flexera/compare/v0.1.2...v0.1.3) (2026-12-08)
+
+
+### Documentation
+
+* add the FinFocus logo to the README ([#48](https://github.com/rshade/finfocus-plugin-flexera/issues/48)) ([291f471](https://github.com/rshade/finfocus-plugin-flexera/commit/291f471044a47ea70426230495975eb1f1375159))
+* link FinFocus to finfocus.dev ([#51](https://github.com/rshade/finfocus-plugin-flexera/issues/51)) ([9d8485b](https://github.com/rshade/finfocus-plugin-flexera/commit/9d8485b3a99871bd7abdd4e58c0b16ac6789bde6))
+* link Flexera One and FinFocus from the README ([8855ced](https://github.com/rshade/finfocus-plugin-flexera/commit/8855ced4e38eea30526da27c2753817ce200d080))
+* link the FinFocus docs at finfocus.dev ([#32](https://github.com/rshade/finfocus-plugin-flexera/issues/32)) ([1233a43](https://github.com/rshade/finfocus-plugin-flexera/commit/1233a43a54c7f5fe3d0f1e60a81a46ee27304a8d))
+
 ## [0.1.2](https://github.com/rshade/finfocus-plugin-flexera/compare/v0.1.1...v0.1.2) (2026-10-06)
 
 
