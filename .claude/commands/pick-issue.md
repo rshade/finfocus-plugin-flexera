@@ -26,8 +26,16 @@ gh issue view $ARGUMENTS --json title,body,labels,milestone,assignees,url,commen
 ## Phase 2: Plan
 
 1. Read the code the change touches and its tests before editing.
-2. Write a short todo list: implementation, tests, docs, validation, commit.
-3. For an unused-code removal (such as F1 or F2), grep for every reference first.
+2. Choose the path. A behavior change goes through OpenSpec: propose, apply,
+   verify, archive. A contained fix (a typo, a lint or config fix, a dead-code
+   removal that changes no behavior, a doc correction) goes direct.
+3. For a behavior change, run `/openspec-propose` to create
+   `openspec/changes/<name>/` with `proposal.md`, `design.md`, `tasks.md`, and a
+   delta spec under `specs/`. Each task in `tasks.md` carries a `Verify:` command
+   and a break check: a deliberate change that the verify command must catch.
+   Read `openspec list` first to reuse an active change.
+4. For an unused-code removal (such as F1 or F2), grep for every reference first.
+5. Write a short todo list: implementation, tests, docs, validation, commit.
 
 ## Phase 3: Branch
 
@@ -39,7 +47,16 @@ git switch -c issue-$ARGUMENTS
 
 Reuse the branch if it already exists.
 
-## Phase 4: Implement with tests
+## Phase 4: Apply and verify
+
+Behavior-change path: run `/openspec-apply-change` and work the tasks in
+`tasks.md` in order. Run each task's `Verify:` command and its break check
+before ticking it. Once all tasks pass, run `/openspec-archive-change` so the
+delta merges into `openspec/specs/` and the change moves to
+`openspec/changes/archive/`. Only write baseline specs for behavior a test
+already exercises; never describe Flexera API behavior without a recorded-response test.
+
+Contained-fix path: no change folder.
 
 1. Write or update tests first where behavior changes. Use the fake Flexera
    client in `internal/server`; do not call the live API.
@@ -59,7 +76,8 @@ make test
 go test -race ./...
 make vet
 make lint
-markdownlint-cli2 <each changed .md file>
+make lint-markdown
+make spec-validate
 ```
 
 `make lint` can run longer than five minutes. Use an extended timeout. Do not

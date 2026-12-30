@@ -7,7 +7,7 @@ GIT_BRANCH := $(shell git rev-parse --abbrev-ref HEAD 2>/dev/null || echo "unkno
 GIT_STATE := $(shell if git diff --quiet 2>/dev/null; then echo "clean"; else echo "dirty"; fi)
 BUILD_DATE := $(shell date -u '+%Y-%m-%d_%H:%M:%S_UTC')
 
-.PHONY: all build test check-coverage test-integration vet lint lint-markdown validate-workflows govulncheck validate ensure install version version-info clean
+.PHONY: all build test check-coverage test-integration vet lint lint-markdown spec-validate validate-workflows govulncheck validate ensure install version version-info clean
 
 all: build
 
@@ -43,7 +43,10 @@ lint:
 	golangci-lint run ./...
 
 lint-markdown:
-	npx markdownlint-cli README.md *.md --ignore node_modules
+	npx markdownlint-cli2 "**/*.md"
+
+spec-validate:
+	openspec validate --all --strict
 
 validate-workflows:
 	actionlint .github/workflows/*.yml
@@ -51,7 +54,7 @@ validate-workflows:
 govulncheck:
 	govulncheck ./...
 
-validate: vet lint govulncheck
+validate: vet lint govulncheck spec-validate
 
 # Tools are pinned in mise.toml (Go 1.27.5, golangci-lint 2.14.0).
 ensure:
