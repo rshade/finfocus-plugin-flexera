@@ -19,30 +19,30 @@ func TestGetRecommendationsMapsOptimaRows(t *testing.T) {
 		Id:         "rec-active",
 		Savings:    12.5,
 		ResourceID: "i-abc",
-		Status:     string(unified.Active),
+		Status:     string(unified.OptimaRecommendationsRecommendationsIndexParamsStatusesActive),
 		Vendor:     "AWS",
 	}
 	bare := unified.OptimaRecommendationsRecommendationResultResponse{
 		Id:      "rec-bare",
 		Savings: 1,
-		Status:  string(unified.Active),
+		Status:  string(unified.OptimaRecommendationsRecommendationsIndexParamsStatusesActive),
 	}
 	snoozed := unified.OptimaRecommendationsRecommendationResultResponse{
 		Id:         "rec-snoozed",
 		Savings:    3,
 		ResourceID: "i-snooze",
-		Status:     string(unified.Snoozed),
+		Status:     string(unified.OptimaRecommendationsRecommendationsIndexParamsStatusesSnoozed),
 	}
 	rejected := unified.OptimaRecommendationsRecommendationResultResponse{
 		Id:      "rec-rejected",
 		Savings: 4,
-		Status:  string(unified.Rejected),
+		Status:  string(unified.OptimaRecommendationsRecommendationsIndexParamsStatusesRejected),
 	}
 	excluded := unified.OptimaRecommendationsRecommendationResultResponse{
 		Id:         "rec-excluded",
 		Savings:    9,
 		ResourceID: "vol-1",
-		Status:     string(unified.Active),
+		Status:     string(unified.OptimaRecommendationsRecommendationsIndexParamsStatusesActive),
 	}
 	api := &fakeAPI{recommendations: []unified.OptimaRecommendationsRecommendationResultResponse{
 		active, bare, snoozed, rejected, excluded,
@@ -143,7 +143,7 @@ func TestGetRecommendationsPagesPastDefaultLimit(t *testing.T) {
 			Id:         fmt.Sprintf("rec-%02d", i),
 			Savings:    float64(i) + 0.5,
 			ResourceID: fmt.Sprintf("i-%02d", i),
-			Status:     string(unified.Active),
+			Status:     string(unified.OptimaRecommendationsRecommendationsIndexParamsStatusesActive),
 		}
 	}
 	last := rows[len(rows)-1]

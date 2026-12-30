@@ -5,7 +5,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 ## Building and Testing
 
 ```bash
-# Install the pinned toolchain (Go 1.27.1 and golangci-lint 2.14.0)
+# Install the pinned toolchain (Go 1.27.3 and golangci-lint 2.14.0)
 mise install
 
 # Build the plugin binary
@@ -118,7 +118,7 @@ Uses `cost_amortized_unblended_adj` as the primary cost metric for accurate cost
 The plugin uses the generated Flexera unified Go client (`github.com/flexera-public/unified-go-client`, Apache-2.0) to query the Bill Analysis API. The client is wrapped by `internal/flexeraapi` which exposes a simple interface for costs/select queries.
 
 **Key details:**
-- **No tags**: The module version is a pseudo-version (`v0.0.0-20261001183948-92b58ffbc17f`). Bump it by checking the commit hash at the [unified-go-client repo](https://github.com/flexera-public/unified-go-client).
+- **No tags**: The module version is a pseudo-version (`v0.0.0-20261217004253-b1dc00e90b18`). Bump it by checking the commit hash at the [unified-go-client repo](https://github.com/flexera-public/unified-go-client).
 - **Generator refreshes specs**: The client is auto-generated from `unified-openapi` specs; check the README there for regeneration.
 - **Authentication**: OAuth refresh token or service account credentials, exchanged at `https://login.flexera.<zone>/oidc/token` (zone = com, eu, au). Config holds refresh token or client id and secret, never access tokens (1-hour lifetime).
 - **Request validation**: `billing_center_ids` is required; `metrics`, `dimensions`, and `limit` are also required. Amount values in response are JSON float64 (safe for decimal).
@@ -132,7 +132,7 @@ See `flexera-api-facts.md` in the PM research folder for the full API contract a
 
 The plugin depends on:
 - `github.com/rshade/finfocus-spec` v0.7.5 - Protocol buffer definitions and plugin SDK (`sdk/go/proto/finfocus/v1` imported as `pbc`)
-- `github.com/flexera-public/unified-go-client` v0.0.0-20261001183948-92b58ffbc17f - Generated Flexera API client
+- `github.com/flexera-public/unified-go-client` v0.0.0-20261217004253-b1dc00e90b18 - Generated Flexera API client
 - Standard gRPC and protobuf libraries
 - `gopkg.in/yaml.v3` for configuration parsing
 
