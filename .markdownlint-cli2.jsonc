@@ -1,0 +1,9 @@
+{
+  "ignores": [
+    ".agents/**",
+    ".claude/skills/**",
+    "openspec/**",
+    "CHANGELOG.md",
+    "node_modules/**"
+  ]
+}

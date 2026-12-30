@@ -77,3 +77,18 @@ jobs:
 
       - name: Test build
         run: make build
+
+  openspec:
+    name: OpenSpec
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v7
+
+      - name: Install OpenSpec
+        uses: jdx/mise-action@v5
+        with:
+          install_args: node npm:@fission-ai/openspec
+
+      - name: Validate OpenSpec specs and changes
+        run: mise exec -- make spec-validate
