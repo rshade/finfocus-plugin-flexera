@@ -5,7 +5,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 ## Building and Testing
 
 ```bash
-# Install the pinned toolchain (Go 1.27.3 and golangci-lint 2.14.0)
+# Install the pinned toolchain (Go 1.27.5 and golangci-lint 2.14.0)
 mise install
 
 # Build the plugin binary
@@ -31,7 +31,7 @@ This is a gRPC plugin that implements the CostSource service from `finfocus-spec
 
 ### Protocol integration (v0.1.0 Phase A)
 
-`FlexeraServer` implements `finfocus.v1.CostSourceService` from `finfocus-spec` v0.7.5. `main` calls `RegisterService` and enables gRPC reflection.
+`FlexeraServer` implements `finfocus.v1.CostSourceService` from `finfocus-spec` v0.8.10. `main` calls `RegisterService` and enables gRPC reflection.
 
 - `Name` returns `flexera`.
 - `GetPluginInfo` reports the plugin version, `pluginsdk.SpecVersion`, providers `aws`, `azure`, and `gcp`, and capabilities for actual cost, projected cost, pricing spec, recommendations, dismiss recommendations, and budgets. Metadata key `implemented_rpcs` lists the RPCs this binary implements. Estimate, dry run, batch, and type resolution stay on the embedded unimplemented server.
@@ -131,7 +131,7 @@ See `flexera-api-facts.md` in the PM research folder for the full API contract a
 ## Dependencies
 
 The plugin depends on:
-- `github.com/rshade/finfocus-spec` v0.7.5 - Protocol buffer definitions and plugin SDK (`sdk/go/proto/finfocus/v1` imported as `pbc`)
+- `github.com/rshade/finfocus-spec` v0.8.10 - Protocol buffer definitions and plugin SDK (`sdk/go/proto/finfocus/v1` imported as `pbc`)
 - `github.com/flexera-public/unified-go-client` v0.0.0-20261217004253-b1dc00e90b18 - Generated Flexera API client
 - Standard gRPC and protobuf libraries
 - `gopkg.in/yaml.v3` for configuration parsing
