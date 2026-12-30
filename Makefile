@@ -53,7 +53,7 @@ govulncheck:
 
 validate: vet lint govulncheck
 
-# Tools are pinned in mise.toml (Go 1.27.3, golangci-lint 2.14.0).
+# Tools are pinned in mise.toml (Go 1.27.5, golangci-lint 2.14.0).
 ensure:
 	mise install
 
