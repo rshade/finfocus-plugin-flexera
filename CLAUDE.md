@@ -21,6 +21,16 @@ make lint
 make install
 ```
 
+## Change process
+
+This repo uses OpenSpec (`openspec/`, pinned in `mise.toml`). Behavior changes
+go propose, apply, verify, archive; contained fixes go direct. Run
+`openspec list` to see active changes, and `make spec-validate` to check
+specs and changes. `openspec/specs/` describes current behavior only, and
+nothing is specified for Flexera API behavior until a test covers it against
+a recorded real response. `.claude/skills/`, `.agents/`, and `openspec/` are
+generated and excluded from markdownlint and Vale.
+
 ## Project Architecture
 
 This is a gRPC plugin that implements the CostSource service from `finfocus-spec`. Key components:
