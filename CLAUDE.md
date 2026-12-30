@@ -468,3 +468,9 @@ gh issue edit ISSUE_NUMBER --repo OWNER/REPO --add-label "priority:high"
 - **Billing Integration**: Consider enterprise billing systems and workflows
 - **Optimization Focus**: Include automated recommendations and alerting
 - **Governance Features**: Plan for policy enforcement and compliance reporting
+
+### CI on stacked PRs
+
+`test.yml` triggers only for pull requests based on `main`, so a stacked PR
+runs no Test, Build, or openspec job until it is retargeted. Run `make test`,
+`make lint`, and `make spec-validate` locally before pushing one.
