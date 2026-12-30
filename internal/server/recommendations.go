@@ -111,13 +111,15 @@ func (s *FlexeraServer) recommendationParams(
 		ids := append([]string{}, s.billingCenterIDs...)
 		params.BillingCenterIDs = &ids
 	}
-	statuses := []unified.OptimaRecommendationsRecommendationsIndexParamsStatuses{unified.Active}
+	statuses := []unified.OptimaRecommendationsRecommendationsIndexParamsStatuses{
+		unified.OptimaRecommendationsRecommendationsIndexParamsStatusesActive,
+	}
 	if req.GetIncludeDismissed() {
 		statuses = []unified.OptimaRecommendationsRecommendationsIndexParamsStatuses{
-			unified.Active,
-			unified.Realized,
-			unified.Rejected,
-			unified.Snoozed,
+			unified.OptimaRecommendationsRecommendationsIndexParamsStatusesActive,
+			unified.OptimaRecommendationsRecommendationsIndexParamsStatusesRealized,
+			unified.OptimaRecommendationsRecommendationsIndexParamsStatusesRejected,
+			unified.OptimaRecommendationsRecommendationsIndexParamsStatusesSnoozed,
 		}
 	}
 	params.Statuses = &statuses
@@ -216,10 +218,12 @@ func actionForRecommendation(
 	kind unified.OptimaRecommendationsRecommendationResultResponseType,
 ) pbc.RecommendationActionType {
 	switch kind {
-	case unified.RateReduction:
+	case unified.OptimaRecommendationsRecommendationResultResponseTypeRateReduction:
 		return pbc.RecommendationActionType_RECOMMENDATION_ACTION_TYPE_PURCHASE_COMMITMENT
-	case unified.UsageReduction:
+	case unified.OptimaRecommendationsRecommendationResultResponseTypeUsageReduction:
 		return pbc.RecommendationActionType_RECOMMENDATION_ACTION_TYPE_RIGHTSIZE
+	case unified.OptimaRecommendationsRecommendationResultResponseTypeSecurity:
+		return pbc.RecommendationActionType_RECOMMENDATION_ACTION_TYPE_OTHER
 	default:
 		return pbc.RecommendationActionType_RECOMMENDATION_ACTION_TYPE_OTHER
 	}
@@ -303,7 +307,8 @@ func (s *FlexeraServer) dismissalActive(id string, now time.Time) bool {
 
 func dismissedStatus(value string) bool {
 	switch strings.ToLower(strings.TrimSpace(value)) {
-	case string(unified.Snoozed), string(unified.Rejected):
+	case string(unified.OptimaRecommendationsRecommendationsIndexParamsStatusesSnoozed),
+		string(unified.OptimaRecommendationsRecommendationsIndexParamsStatusesRejected):
 		return true
 	default:
 		return false

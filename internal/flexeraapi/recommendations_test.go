@@ -20,11 +20,11 @@ func TestRecommendationsIndexAndStatusUpdate(t *testing.T) {
 		Id:         "rec-1",
 		Savings:    12.5,
 		ResourceID: "i-abc",
-		Status:     string(flexera.Active),
+		Status:     string(flexera.OptimaRecommendationsRecommendationsIndexParamsStatusesActive),
 		CreatedAt:  time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC),
 		UpdatedAt:  time.Date(2026, 1, 2, 0, 0, 0, 0, time.UTC),
-		Kind:       flexera.OptimaRecommendation,
-		Type:       flexera.UsageReduction,
+		Kind:       flexera.OptimaRecommendationsRecommendationResultResponseKindOptimaRecommendation,
+		Type:       flexera.OptimaRecommendationsRecommendationResultResponseTypeUsageReduction,
 	}
 
 	t.Run("index returns the generated model", func(t *testing.T) {
