@@ -307,7 +307,8 @@ func (s *FlexeraServer) dismissalActive(id string, now time.Time) bool {
 
 func dismissedStatus(value string) bool {
 	switch strings.ToLower(strings.TrimSpace(value)) {
-	case string(unified.OptimaRecommendationsRecommendationsIndexParamsStatusesSnoozed), string(unified.OptimaRecommendationsRecommendationsIndexParamsStatusesRejected):
+	case string(unified.OptimaRecommendationsRecommendationsIndexParamsStatusesSnoozed),
+		string(unified.OptimaRecommendationsRecommendationsIndexParamsStatusesRejected):
 		return true
 	default:
 		return false
