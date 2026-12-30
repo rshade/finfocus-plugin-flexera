@@ -2,6 +2,7 @@ package main
 
 import (
 	"bytes"
+	"context"
 	"strings"
 	"testing"
 )
@@ -27,7 +28,7 @@ func clearFlexeraEnv(t *testing.T) {
 
 func TestRunVersionDoesNotServe(t *testing.T) {
 	var stdout, stderr bytes.Buffer
-	if err := run([]string{"--version"}, &stdout, &stderr); err != nil {
+	if err := run(context.Background(), []string{"--version"}, &stdout, &stderr); err != nil {
 		t.Fatalf("run --version: %v", err)
 	}
 	if !strings.Contains(stdout.String(), "v0.1.0") {
@@ -38,7 +39,7 @@ func TestRunVersionDoesNotServe(t *testing.T) {
 	}
 
 	stdout.Reset()
-	if err := run([]string{"--version-full"}, &stdout, &stderr); err != nil {
+	if err := run(context.Background(), []string{"--version-full"}, &stdout, &stderr); err != nil {
 		t.Fatalf("run --version-full: %v", err)
 	}
 	if !strings.Contains(stdout.String(), "0.1.0") {
@@ -49,7 +50,7 @@ func TestRunVersionDoesNotServe(t *testing.T) {
 func TestRunConfigFailureDoesNotServe(t *testing.T) {
 	clearFlexeraEnv(t)
 	var stdout, stderr bytes.Buffer
-	err := run(nil, &stdout, &stderr)
+	err := run(context.Background(), nil, &stdout, &stderr)
 	if err == nil || !strings.Contains(err.Error(), "FLEXERA_ORG_ID") {
 		t.Fatalf("err = %v", err)
 	}
@@ -67,7 +68,7 @@ func TestRunAuthFailureWarnsAndRedacts(t *testing.T) {
 	t.Setenv("FLEXERA_LOG_LEVEL", "warn")
 
 	var stdout, stderr bytes.Buffer
-	err := run(nil, &stdout, &stderr)
+	err := run(context.Background(), nil, &stdout, &stderr)
 	if err == nil || !strings.Contains(err.Error(), "numeric") {
 		t.Fatalf("err = %v", err)
 	}
@@ -84,7 +85,7 @@ func TestRunAuthFailureWarnsAndRedacts(t *testing.T) {
 
 	stderr.Reset()
 	t.Setenv("FLEXERA_LOG_LEVEL", "error")
-	if err := run(nil, &stdout, &stderr); err == nil {
+	if err := run(context.Background(), nil, &stdout, &stderr); err == nil {
 		t.Fatal("expected auth failure")
 	}
 	if strings.Contains(stderr.String(), "tlsSkipVerify") {

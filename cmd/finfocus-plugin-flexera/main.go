@@ -6,7 +6,6 @@ import (
 	"fmt"
 	"io"
 	"log/slog"
-	"net"
 	"os"
 	"strconv"
 	"strings"
@@ -20,10 +19,11 @@ import (
 	"github.com/rshade/finfocus-plugin-flexera/internal/flexeraapi"
 	"github.com/rshade/finfocus-plugin-flexera/internal/server"
 	"github.com/rshade/finfocus-plugin-flexera/pkg/version"
+	"github.com/rshade/finfocus-spec/sdk/go/pluginsdk"
 )
 
 func main() {
-	if err := run(os.Args[1:], os.Stdout, os.Stderr); err != nil {
+	if err := run(context.Background(), os.Args[1:], os.Stdout, os.Stderr); err != nil {
 		fmt.Fprintf(os.Stderr, "finfocus-plugin-flexera: %s\n", flexeraapi.Redact(err.Error()))
 		os.Exit(1)
 	}
@@ -32,9 +32,10 @@ func main() {
 type runOptions struct {
 	showVersion     bool
 	showVersionFull bool
+	port            int
 }
 
-func run(args []string, stdout, stderr io.Writer) error {
+func run(ctx context.Context, args []string, stdout, stderr io.Writer) error {
 	opts, err := parseArgs(args, stderr)
 	if err != nil {
 		return err
@@ -47,7 +48,7 @@ func run(args []string, stdout, stderr io.Writer) error {
 		fmt.Fprintln(stdout, version.FullString())
 		return nil
 	}
-	return runServer(stderr)
+	return runServer(ctx, opts.port, stdout, stderr)
 }
 
 func parseArgs(args []string, stderr io.Writer) (runOptions, error) {
@@ -55,21 +56,23 @@ func parseArgs(args []string, stderr io.Writer) (runOptions, error) {
 	fs.SetOutput(stderr)
 	showVersion := fs.Bool("version", false, "Show version information")
 	showVersionFull := fs.Bool("version-full", false, "Show detailed version information")
+	port := fs.Int("port", 0, "TCP port to listen on (default $"+pluginsdk.EnvPort+", else OS-assigned)")
 	if err := fs.Parse(args); err != nil {
 		return runOptions{}, err
 	}
-	return runOptions{showVersion: *showVersion, showVersionFull: *showVersionFull}, nil
+	return runOptions{showVersion: *showVersion, showVersionFull: *showVersionFull, port: *port}, nil
 }
 
-func runServer(stderr io.Writer) error {
+func runServer(ctx context.Context, port int, stdout, stderr io.Writer) error {
 	cfg, err := flexera.LoadConfigFromEnvOrFile(os.Getenv("FLEXERA_CONFIG"))
 	if err != nil {
 		return err
 	}
 	logger := newLogger(stderr)
-	logger.Info("finfocus-plugin-flexera starting", "version", version.String(), "region", cfg.Region, "org", cfg.OrgID)
+	logger.InfoContext(ctx, "finfocus-plugin-flexera starting",
+		"version", version.String(), "region", cfg.Region, "org", cfg.OrgID)
 	if cfg.TLSSkipVerify {
-		logger.Warn("tlsSkipVerify is set; TLS certificate verification is disabled")
+		logger.WarnContext(ctx, "tlsSkipVerify is set; TLS certificate verification is disabled")
 	}
 	cli, err := flexera.NewClient(context.Background(), cfg)
 	if err != nil {
@@ -80,7 +83,7 @@ func runServer(stderr io.Writer) error {
 	if apiErr := attachCostAPI(flexeraServer, cfg, logger); apiErr != nil {
 		return flexeraapi.RedactError(apiErr)
 	}
-	return serve(flexeraServer, logger)
+	return serve(ctx, flexeraServer, port, stdout, logger)
 }
 
 func newLogger(w io.Writer) *slog.Logger {
@@ -140,15 +143,23 @@ func redactAttr(attr slog.Attr) slog.Attr {
 	return attr
 }
 
-func serve(flexeraServer *server.FlexeraServer, logger *slog.Logger) error {
-	lis, err := (&net.ListenConfig{}).Listen(context.Background(), "tcp", "127.0.0.1:50051")
+func serve(
+	ctx context.Context,
+	flexeraServer *server.FlexeraServer,
+	port int,
+	stdout io.Writer,
+	logger *slog.Logger,
+) error {
+	lis, err := listen(ctx, port, stdout)
 	if err != nil {
-		return fmt.Errorf("listen: %w", err)
+		return err
 	}
 	grpcServer := grpc.NewServer(grpc.Creds(insecure.NewCredentials()))
 	flexeraServer.RegisterService(grpcServer)
 	reflection.Register(grpcServer)
-	logger.Info("listening", "addr", lis.Addr().String())
+	logger.InfoContext(ctx, "listening", "addr", lis.Addr().String())
+	stop := context.AfterFunc(ctx, grpcServer.GracefulStop)
+	defer stop()
 	if serveErr := grpcServer.Serve(lis); serveErr != nil {
 		return fmt.Errorf("serve: %w", serveErr)
 	}

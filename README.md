@@ -130,7 +130,9 @@ The plugin automatically configures the correct API endpoint based on your regio
 
 ## Protocol
 
-The binary registers `finfocus.v1.CostSourceService`.
+The binary registers `finfocus.v1.CostSourceService` on the loopback address. It
+listens on `--port <n>`, else `FINFOCUS_PLUGIN_PORT`, else a port the operating
+system assigns, and prints `PORT=<n>` on stdout once bound.
 
 | RPC | v0.1.0 behavior |
 | --- | --- |

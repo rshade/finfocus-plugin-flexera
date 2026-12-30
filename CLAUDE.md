@@ -35,7 +35,7 @@ generated and excluded from markdownlint and Vale.
 
 This is a gRPC plugin that implements the CostSource service from `finfocus-spec`. Key components:
 
-- **gRPC Server**: Listens on port 50051 and registers `finfocus.v1.CostSourceService`
+- **gRPC Server**: Registers `finfocus.v1.CostSourceService` on a loopback port: `--port`, else `FINFOCUS_PLUGIN_PORT`, else OS-assigned. It prints `PORT=<n>` on stdout, which FinFocus core reads, so logs go to stderr
 - **Flexera Optima Client**: HTTP client that queries the Flexera Optima Bill Analysis API for cost data
 - **Configuration**: Supports both environment variables and YAML config files
 
@@ -165,9 +165,15 @@ The plugin depends on:
 The server includes reflection support, so you can use tools like `grpcurl`:
 
 ```bash
-grpcurl -plaintext localhost:50051 list
-grpcurl -plaintext localhost:50051 describe finfocus.v1.CostSourceService
+./bin/finfocus-plugin-flexera --port 8080
+grpcurl -plaintext localhost:8080 list
+grpcurl -plaintext localhost:8080 describe finfocus.v1.CostSourceService
 ```
+
+To check that FinFocus core can launch the binary, run
+`finfocus plugin conformance --category protocol --expected-name flexera <abs path>`
+with a config in the environment. `GetProjectedCost_ValidResource` needs working
+Flexera credentials.
 
 ### Modifying Flexera API Calls
 
