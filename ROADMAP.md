@@ -10,7 +10,8 @@ returns. Verdicts were recorded on 2026-12-30 from the generated types in
 
 ### Spike #42: Technopedia lifecycle dates
 
-**Verdict: undecided. One live query is needed, with the owner's go-ahead.**
+**Verdict: parked (owner decision, 2026-12-30).** To revisit, record one live
+query, with the owner's go-ahead.
 
 - IT Visibility query creation accepts only `queryName`. Values include
   `software_technopedia_lifecycle` and `software_technopedia_versions`.
@@ -27,7 +28,8 @@ Gates #44.
 
 ### Spike #43: license position
 
-**Verdict: park until a product identifier is confirmed.**
+**Verdict: parked (owner decision, 2026-12-30)** until a product identifier is
+confirmed.
 
 - The IT Asset Management (FNMS) API has license entitlements with `total`,
   `consumed`, and `available`, and license attributes with `publisher`,
