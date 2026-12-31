@@ -52,6 +52,12 @@ func TestNewRoutesOptimaRequestsToTheZoneHost(t *testing.T) {
 		"recommendation status": func(ctx context.Context, c Client) {
 			_ = c.UpdateRecommendationStatus(ctx, flexera.OptimaRecommendationsRecommendationsUpdateStatusRequestBody{})
 		},
+		"anomalies": func(ctx context.Context, c Client) {
+			_, _ = c.AnomaliesIndex(ctx, flexera.BillAnalysisIndexRequestBody{})
+		},
+		"anomaly details": func(ctx context.Context, c Client) {
+			_, _ = c.AnomalyDetails(ctx, "anomaly-1")
+		},
 	}
 	for zone, host := range hosts {
 		for name, call := range calls {

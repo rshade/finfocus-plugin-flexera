@@ -139,6 +139,56 @@ func TestLoadConfigFileAndOverrides(t *testing.T) {
 	}
 }
 
+func TestLoadConfigAnomalies(t *testing.T) {
+	t.Setenv("FLEXERA_ORG_ID", "42")
+	t.Setenv("FLEXERA_REFRESH_TOKEN", "env-refresh")
+	path := filepath.Join(t.TempDir(), "flexera.yaml")
+	body := []byte("includeAnomalies: false\nanomalyDetailLimit: 3\norgId: \"7\"\nrefreshToken: file-token\n")
+	if err := os.WriteFile(path, body, 0o600); err != nil {
+		t.Fatalf("write: %v", err)
+	}
+
+	t.Run("env overrides the file", func(t *testing.T) {
+		t.Setenv("FLEXERA_INCLUDE_ANOMALIES", "true")
+		t.Setenv("FLEXERA_ANOMALY_DETAIL_LIMIT", "4")
+		cfg, err := LoadConfigFromEnvOrFile(path)
+		if err != nil {
+			t.Fatalf("load: %v", err)
+		}
+		if !cfg.IncludeAnomalies || cfg.AnomalyDetailLimit != 4 {
+			t.Fatalf("cfg = %#v", cfg)
+		}
+	})
+
+	t.Run("file applies when env is unset or invalid", func(t *testing.T) {
+		t.Setenv("FLEXERA_INCLUDE_ANOMALIES", "maybe")
+		t.Setenv("FLEXERA_ANOMALY_DETAIL_LIMIT", "nope")
+		cfg, err := LoadConfigFromEnvOrFile(path)
+		if err != nil {
+			t.Fatalf("load: %v", err)
+		}
+		if cfg.IncludeAnomalies || cfg.AnomalyDetailLimit != 3 {
+			t.Fatalf("cfg = %#v", cfg)
+		}
+	})
+
+	t.Run("non-positive limit defaults to 10", func(t *testing.T) {
+		t.Setenv("FLEXERA_INCLUDE_ANOMALIES", "false")
+		t.Setenv("FLEXERA_ANOMALY_DETAIL_LIMIT", "0")
+		bare := filepath.Join(t.TempDir(), "bare.yaml")
+		if err := os.WriteFile(bare, []byte("orgId: \"7\"\nrefreshToken: file-token\n"), 0o600); err != nil {
+			t.Fatalf("write: %v", err)
+		}
+		cfg, err := LoadConfigFromEnvOrFile(bare)
+		if err != nil {
+			t.Fatalf("load: %v", err)
+		}
+		if cfg.IncludeAnomalies || cfg.AnomalyDetailLimit != defaultAnomalyDetailLimit {
+			t.Fatalf("cfg = %#v", cfg)
+		}
+	})
+}
+
 func TestSplitCSV(t *testing.T) {
 	if splitCSV("   ") != nil {
 		t.Fatal("blank csv")

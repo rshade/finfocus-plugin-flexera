@@ -23,42 +23,55 @@ import (
 const PluginName = "flexera"
 
 const (
-	providerAWS            = "aws"
-	providerAzure          = "azure"
-	providerGCP            = "gcp"
-	currencyUSD            = "USD"
-	defaultFlexeraZone     = "nam"
-	projectionLookbackDays = 90
-	hoursPerDay            = 24
-	daysPerMonth           = 30
-	trendMinPoints         = 30
-	pair                   = 2
-	triple                 = 3
-	maxSelectDays          = 31
-	maxSelectMonths        = 24
-	selectLimit            = 1000
-	minorDigitsDefault     = 2
-	minorDigitsNone        = 0
-	minorDigitsThree       = 3
-	defaultCostMetric      = "cost_amortized_unblended_adj"
-	dimResourceID          = "resource_id"
-	dimVendor              = "vendor"
-	dimService             = "service"
-	dimRegion              = "region"
-	currencyCacheTTL       = 15 * time.Minute
+	providerAWS               = "aws"
+	providerAzure             = "azure"
+	providerGCP               = "gcp"
+	currencyUSD               = "USD"
+	defaultFlexeraZone        = "nam"
+	projectionLookbackDays    = 90
+	hoursPerDay               = 24
+	daysPerMonth              = 30
+	trendMinPoints            = 30
+	pair                      = 2
+	triple                    = 3
+	maxSelectDays             = 31
+	maxSelectMonths           = 24
+	selectLimit               = 1000
+	minorDigitsDefault        = 2
+	minorDigitsNone           = 0
+	minorDigitsThree          = 3
+	defaultCostMetric         = "cost_amortized_unblended_adj"
+	dimResourceID             = "resource_id"
+	dimVendor                 = "vendor"
+	dimService                = "service"
+	dimRegion                 = "region"
+	currencyCacheTTL          = 15 * time.Minute
+	defaultAnomalyDetailLimit = 10
+	anomalyLookbackDays       = 90
+	anomalyIndexPageSize      = 1000
+	maxAnomalyIndexPages      = 20
+	maxAnomalyTextLen         = 128
+	maxAnomalyDimensions      = 32
+	maxDimensionKeyLen        = 64
+	maxDimensionValueLen      = 1024
+	anomalyIDPrefix           = "flexera-anomaly:"
+	anomalyCostImpact         = "costImpact"
+	anomalyDeviationKey       = "deviation"
 )
 
 // FlexeraServer implements finfocus.v1.CostSourceService.
 type FlexeraServer struct {
 	pbc.UnimplementedCostSourceServiceServer
-	cli              *flexera.Client
-	api              flexeraapi.Client
-	billingCenterIDs []string
-	metric           string
-	currency         currencyCache
-	rpcTimeout       time.Duration
-	dismissMu        sync.Mutex
-	dismissed        map[string]time.Time
+	cli                *flexera.Client
+	api                flexeraapi.Client
+	billingCenterIDs   []string
+	metric             string
+	currency           currencyCache
+	rpcTimeout         time.Duration
+	dismissMu          sync.Mutex
+	dismissed          map[string]time.Time
+	includeAnomalies   bool
+	anomalyDetailLimit int
 }
 
 type currencyCache struct {
@@ -82,6 +95,19 @@ func (s *FlexeraServer) UseCostAPI(api flexeraapi.Client, billingCenterIDs []str
 	if metric != "" {
 		s.metric = metric
 	}
+}
+
+// UseAnomalies turns Bill Analysis anomalies on for GetRecommendations.
+// A non-positive detailLimit means the default of 10 detail calls.
+func (s *FlexeraServer) UseAnomalies(include bool, detailLimit int) {
+	if s == nil {
+		return
+	}
+	s.includeAnomalies = include
+	if detailLimit <= 0 {
+		detailLimit = defaultAnomalyDetailLimit
+	}
+	s.anomalyDetailLimit = detailLimit
 }
 
 // RegisterService registers the CostSource service on grpcServer.

@@ -96,6 +96,8 @@ FLEXERA_LOG_LEVEL            # debug, info, warn, or error (default info)
 FLEXERA_DEFAULT_WINDOW       # Default query window, e.g. 30d
 FLEXERA_TIMEOUT              # HTTP timeout, e.g. 30s
 FLEXERA_TLS_SKIP_VERIFY      # true or false (default false)
+FLEXERA_INCLUDE_ANOMALIES    # true adds Bill Analysis anomalies to GetRecommendations
+FLEXERA_ANOMALY_DETAIL_LIMIT # Detail calls for the top N anomalies (default 10)
 ```
 
 ## YAML Configuration
@@ -112,6 +114,8 @@ costMetric: cost_amortized_unblended_adj
 defaultWindow: 30d
 timeout: 30s
 tlsSkipVerify: false
+includeAnomalies: false       # Bill Analysis anomalies on GetRecommendations
+anomalyDetailLimit: 10        # Detail calls for the top N by costImpact
 
 ## Optional: Billing Center Mappings (see full example below)
 billingCenterMappings:
@@ -142,8 +146,8 @@ system assigns, and prints `PORT=<n>` on stdout once bound.
 | `GetActualCost` | `costs/select` via the unified Flexera client |
 | `GetProjectedCost` | 90-day `costs/select` history for the descriptor `arn`, extrapolated with `projectMonthly`. No `arn` or an unsupported type returns `FailedPrecondition` |
 | `GetPricingSpec` | Billed-cost metadata. `rate_per_unit` is 0 |
-| `GetRecommendations` | Optima recommendations index. Savings is the impact. Dismissed and snoozed rows are omitted unless `include_dismissed` is true |
-| `DismissRecommendation` | Optima status update plus in-process dismissal |
+| `GetRecommendations` | Optima recommendations index. Savings is the impact. Dismissed and snoozed rows are omitted unless `include_dismissed` is true. Bill Analysis anomalies are included only when `includeAnomalies` is true or `filter.category` is `ANOMALY` |
+| `DismissRecommendation` | Optima status update plus in-process dismissal. A `flexera-anomaly:` id is recorded in process and does not call Flexera |
 | `GetBudgets` | Read-only Flexera budget index and budget report. No create, update, or delete |
 | Health, estimate, batch | Not implemented |
 
@@ -156,6 +160,7 @@ system assigns, and prints `PORT=<n>` on stdout once bound.
 - Projection filters `costs/select` on `resource_id` equal to the descriptor `arn`. It does not call `forecasts/report`, and it does not use the opaque `id`.
 - `billing_detail` names that `costs/select` source and the `resource_id` scope. No rows is a zero for that resource, not a service total.
 - A descriptor with no `arn`, and an unsupported type, return `FailedPrecondition` so FinFocus core can try another plugin. A successful zero does not.
+- Anomalies are off unless `includeAnomalies` / `FLEXERA_INCLUDE_ANOMALIES` is set, or the request category filter is `ANOMALY`. The index is one `EffectiveCost` query over the trailing 90 days. Detail is one extra GET per anomaly, capped at `anomalyDetailLimit` (default 10), so a page can cost N+1 Bill Analysis calls. Anomalies past that cap omit expected and observed cost. `DismissRecommendation` on a `flexera-anomaly:` id does not write to Flexera.
 
 Live integration test:
 

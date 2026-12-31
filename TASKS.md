@@ -356,7 +356,7 @@ Coverage on 2026-10-05: `internal/server` 81.7%, `internal/flexera` 61.0%, `inte
 
 ### Optional RPCs (post-v0.1, need credentials)
 
-- **R1** (#4, #10): Done. `GetRecommendations` and `DismissRecommendation` map Optima recommendations. Dismissal updates upstream status and in-process state. `implemented_rpcs` and capabilities include both RPCs.
+- **R1** (#4, #10): Done. `GetRecommendations` and `DismissRecommendation` map Optima recommendations. Dismissal updates upstream status and in-process state. `implemented_rpcs` and capabilities include both RPCs. #38 adds Bill Analysis anomalies on that same RPC when `includeAnomalies` is set or the category filter is `ANOMALY`. Anomaly dismissal is in-process only.
 - **R2** (#5): Done. Read-only `GetBudgets` maps `BudgetBudgetIndex` and `BudgetBudgetReport`. Amounts come from report `budgetAmount` or segment `budgetAmounts`. Live report verification still needs org credentials.
 - **R3** (#10): Populate `ImpactMetric` carbon and energy. BLOCKED: no sustainability endpoint in the unified client.
 - **R4** (#9): Add resource types (for example `aws-lambda`, `azure-sql`, `gcp-gke`) after validating service dimension names against a live org.

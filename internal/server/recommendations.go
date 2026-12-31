@@ -46,7 +46,16 @@ func (s *FlexeraServer) GetRecommendations(
 	if err != nil {
 		return nil, err
 	}
-	page, next := s.visibleRecommendations(req, rows, currency)
+	visible := s.optimaRecommendations(req, rows, currency)
+	if s.wantsAnomalies(req) {
+		extra, anomalyErr := s.anomalyRecommendations(ctx, req, currency)
+		if anomalyErr != nil {
+			return nil, mapFailure(anomalyErr)
+		}
+		visible = append(visible, extra...)
+	}
+	visible = filterRecommendationCategory(req, visible)
+	page, next := pageRecommendations(visible, req)
 	return recommendationsFrom(page, next), nil
 }
 
@@ -63,6 +72,10 @@ func (s *FlexeraServer) DismissRecommendation(
 		return nil, err
 	}
 	defer cancel()
+	if isAnomalyRecommendationID(req.GetRecommendationId()) {
+		s.rememberDismissal(req.GetRecommendationId(), req.GetExpiresAt())
+		return dismissalResponse(req), nil
+	}
 	if s == nil || s.api == nil {
 		return nil, status.Error(codes.FailedPrecondition, missingFlexeraClient)
 	}
@@ -71,13 +84,17 @@ func (s *FlexeraServer) DismissRecommendation(
 		return nil, mapFailure(updateErr)
 	}
 	s.rememberDismissal(req.GetRecommendationId(), req.GetExpiresAt())
+	return dismissalResponse(req), nil
+}
+
+func dismissalResponse(req *pbc.DismissRecommendationRequest) *pbc.DismissRecommendationResponse {
 	return &pbc.DismissRecommendationResponse{
 		Success:          true,
 		Message:          "dismissed",
 		DismissedAt:      timestamppb.New(time.Now().UTC()),
 		ExpiresAt:        req.GetExpiresAt(),
 		RecommendationId: req.GetRecommendationId(),
-	}, nil
+	}
 }
 
 func validateRecommendationsRequest(req *pbc.GetRecommendationsRequest) error {
@@ -126,33 +143,60 @@ func (s *FlexeraServer) recommendationParams(
 	return params
 }
 
-func (s *FlexeraServer) visibleRecommendations(
+func (s *FlexeraServer) optimaRecommendations(
 	req *pbc.GetRecommendationsRequest,
 	rows []unified.OptimaRecommendationsRecommendationResultResponse,
 	currency string,
-) ([]*pbc.Recommendation, string) {
+) []*pbc.Recommendation {
 	excluded := idSet(req.GetExcludedRecommendationIds())
 	include := req.GetIncludeDismissed()
 	period := projectionPeriod(req)
-	limit := pageLimit(req)
-	offset, _ := pageOffset(req.GetPageToken())
 	now := time.Now()
-	seen := 0
-	out := make([]*pbc.Recommendation, 0, limit)
+	out := make([]*pbc.Recommendation, 0, len(rows))
 	for _, row := range rows {
 		if s.hideRecommendation(row, excluded, include, now) {
 			continue
 		}
-		if seen < offset {
-			seen++
-			continue
-		}
-		if len(out) == limit {
-			return out, strconv.Itoa(offset + len(out))
-		}
 		out = append(out, mapRecommendation(row, currency, period))
 	}
-	return out, ""
+	return out
+}
+
+func pageRecommendations(
+	recs []*pbc.Recommendation,
+	req *pbc.GetRecommendationsRequest,
+) ([]*pbc.Recommendation, string) {
+	limit := pageLimit(req)
+	offset, _ := pageOffset(req.GetPageToken())
+	if offset >= len(recs) {
+		return []*pbc.Recommendation{}, ""
+	}
+	end := offset + limit
+	if end > len(recs) {
+		end = len(recs)
+	}
+	next := ""
+	if end < len(recs) {
+		next = strconv.Itoa(end)
+	}
+	return recs[offset:end], next
+}
+
+func filterRecommendationCategory(
+	req *pbc.GetRecommendationsRequest,
+	recs []*pbc.Recommendation,
+) []*pbc.Recommendation {
+	category := req.GetFilter().GetCategory()
+	if category == pbc.RecommendationCategory_RECOMMENDATION_CATEGORY_UNSPECIFIED {
+		return recs
+	}
+	out := make([]*pbc.Recommendation, 0, len(recs))
+	for _, rec := range recs {
+		if rec.GetCategory() == category {
+			out = append(out, rec)
+		}
+	}
+	return out
 }
 
 func recommendationsFrom(recs []*pbc.Recommendation, next string) *pbc.GetRecommendationsResponse {

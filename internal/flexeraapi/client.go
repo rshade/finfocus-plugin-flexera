@@ -52,6 +52,15 @@ type Client interface {
 		id string,
 		params *flexera.BudgetBudgetReportParams,
 	) (*flexera.BudgetBudgetReportRowList, error)
+
+	// AnomaliesIndex calls Bill Analysis POST /v2/anomalies.
+	AnomaliesIndex(
+		ctx context.Context,
+		body flexera.BillAnalysisIndexRequestBody,
+	) (*flexera.BillAnalysisAnomalyIndexResult, error)
+
+	// AnomalyDetails calls Bill Analysis GET /v2/anomalies/{id}.
+	AnomalyDetails(ctx context.Context, id string) (*flexera.BillAnalysisAnomalyDetails, error)
 }
 
 // ForecastRequest is the forecasts/report body from the generated client.
