@@ -189,5 +189,6 @@ func attachCostAPI(flexeraServer *server.FlexeraServer, cfg flexera.Config, logg
 		return err
 	}
 	flexeraServer.UseCostAPI(api, cfg.BillingCenterIDs, cfg.CostMetric)
+	flexeraServer.UseAnomalies(cfg.IncludeAnomalies, cfg.AnomalyDetailLimit)
 	return nil
 }

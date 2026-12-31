@@ -4,6 +4,7 @@ import (
 	"errors"
 	"fmt"
 	"os"
+	"strconv"
 	"strings"
 	"time"
 
@@ -28,6 +29,12 @@ type Config struct {
 
 	// BillingCenterMappings configures how to map resource tags to billing centers
 	BillingCenterMappings *BillingCenterMapping `yaml:"billingCenterMappings,omitempty"`
+
+	// IncludeAnomalies adds Bill Analysis anomalies to GetRecommendations.
+	IncludeAnomalies bool `yaml:"includeAnomalies"`
+
+	// AnomalyDetailLimit is how many anomalies receive a detail call. Non-positive means 10.
+	AnomalyDetailLimit int `yaml:"anomalyDetailLimit"`
 }
 
 func LoadConfigFromEnvOrFile(path string) (Config, error) {
@@ -63,8 +70,12 @@ func LoadConfigFromEnvOrFile(path string) (Config, error) {
 	}
 
 	applyCredentialEnv(&cfg)
+	applyAnomalyEnv(&cfg)
 	if cfg.CostMetric == "" {
 		cfg.CostMetric = defaultCostMetric
+	}
+	if cfg.AnomalyDetailLimit <= 0 {
+		cfg.AnomalyDetailLimit = defaultAnomalyDetailLimit
 	}
 	if len(cfg.BillingCenterIDs) == 0 {
 		cfg.BillingCenterIDs = splitCSV(os.Getenv("FLEXERA_BILLING_CENTER_IDS"))
@@ -83,8 +94,9 @@ func LoadConfigFromEnvOrFile(path string) (Config, error) {
 }
 
 const (
-	defaultCostMetric = "cost_amortized_unblended_adj"
-	defaultTimeout    = 30 * time.Second
+	defaultCostMetric         = "cost_amortized_unblended_adj"
+	defaultTimeout            = 30 * time.Second
+	defaultAnomalyDetailLimit = 10
 )
 
 // HasCostCredentials reports whether config can authenticate a Flexera call.
@@ -118,6 +130,35 @@ func applyCredentialEnv(cfg *Config) {
 	}
 	if v := os.Getenv("FLEXERA_COST_METRIC"); v != "" {
 		cfg.CostMetric = v
+	}
+}
+
+func applyAnomalyEnv(cfg *Config) {
+	if cfg == nil {
+		return
+	}
+	if enabled, ok := getenvBool("FLEXERA_INCLUDE_ANOMALIES"); ok {
+		cfg.IncludeAnomalies = enabled
+	}
+	raw := strings.TrimSpace(os.Getenv("FLEXERA_ANOMALY_DETAIL_LIMIT"))
+	if raw == "" {
+		return
+	}
+	limit, err := strconv.Atoi(raw)
+	if err != nil || limit <= 0 {
+		return
+	}
+	cfg.AnomalyDetailLimit = limit
+}
+
+func getenvBool(key string) (bool, bool) {
+	switch strings.ToLower(strings.TrimSpace(os.Getenv(key))) {
+	case "1", "true", "yes", "on":
+		return true, true
+	case "0", "false", "no", "off":
+		return false, true
+	default:
+		return false, false
 	}
 }
 

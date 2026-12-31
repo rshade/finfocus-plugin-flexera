@@ -29,3 +29,9 @@ timeout: 30s
 
 # Skip TLS verification (for development only)
 tlsSkipVerify: false
+
+# Add Bill Analysis anomalies to GetRecommendations. Off by default.
+# The index is one EffectiveCost query. Detail is one extra call per anomaly,
+# capped at anomalyDetailLimit, so the RPC can cost N+1 Bill Analysis calls.
+includeAnomalies: false
+anomalyDetailLimit: 10

@@ -2,7 +2,7 @@
   "name": "flexera",
   "version": "0.1.0",
   "type": "costsource",
-  "description": "Flexera One cost plugin for FinFocus. Actual cost comes from Bill Analysis costs/select. Recommendations come from the Optima recommendations index. Budgets are read from the Flexera budget index and budget report.",
+  "description": "Flexera One cost plugin for FinFocus. Actual cost comes from Bill Analysis costs/select. Recommendations come from the Optima recommendations index, plus Bill Analysis anomalies when includeAnomalies is set. Budgets are read from the Flexera budget index and budget report.",
   "executable": "finfocus-plugin-flexera",
   "protocol": "grpc",
   "supported_resources": [
@@ -91,6 +91,20 @@
       "required": false,
       "default": false,
       "env": "FLEXERA_TLS_SKIP_VERIFY"
+    },
+    "includeAnomalies": {
+      "type": "boolean",
+      "description": "Include Bill Analysis anomalies on GetRecommendations. A category filter of ANOMALY also includes them. Detail calls add one GET per anomaly up to anomalyDetailLimit.",
+      "required": false,
+      "default": false,
+      "env": "FLEXERA_INCLUDE_ANOMALIES"
+    },
+    "anomalyDetailLimit": {
+      "type": "integer",
+      "description": "How many anomalies, by costImpact, receive a detail call for expected and observed cost. Default is 10.",
+      "required": false,
+      "default": 10,
+      "env": "FLEXERA_ANOMALY_DETAIL_LIMIT"
     }
   }
 }

@@ -40,6 +40,13 @@ type fakeAPI struct {
 	budgetErr           error
 	budgetOps           []string
 	budgetShowIDs       []string
+	anomalies           []unified.BillAnalysisAnomaly
+	anomalyErr          error
+	anomalyCalls        int
+	anomalyBodies       []unified.BillAnalysisIndexRequestBody
+	anomalyDetails      map[string]*unified.BillAnalysisAnomalyDetails
+	anomalyDetailCalls  []string
+	anomalyDetailErr    error
 }
 
 func (f *fakeAPI) CostsSelect(
@@ -141,6 +148,63 @@ func (f *fakeAPI) BudgetReport(
 		return report, nil
 	}
 	return &unified.BudgetBudgetReportRowList{}, nil
+}
+
+func (f *fakeAPI) AnomaliesIndex(
+	_ context.Context,
+	body unified.BillAnalysisIndexRequestBody,
+) (*unified.BillAnalysisAnomalyIndexResult, error) {
+	f.anomalyCalls++
+	f.anomalyBodies = append(f.anomalyBodies, body)
+	if f.anomalyErr != nil {
+		return nil, f.anomalyErr
+	}
+	start := 0
+	if body.Offset != nil && *body.Offset > 0 {
+		start = int(*body.Offset)
+	}
+	if start > len(f.anomalies) {
+		start = len(f.anomalies)
+	}
+	end := len(f.anomalies)
+	if body.Limit != nil {
+		limit := start + int(*body.Limit)
+		if limit < end {
+			end = limit
+		}
+	}
+	return &unified.BillAnalysisAnomalyIndexResult{
+		Anomalies: append([]unified.BillAnalysisAnomaly{}, f.anomalies[start:end]...),
+		Pagination: unified.BillAnalysisPagination{
+			Limit:  bodyLimit(body),
+			Offset: int64(start),
+			Total:  int64(len(f.anomalies)),
+		},
+	}, nil
+}
+
+func bodyLimit(body unified.BillAnalysisIndexRequestBody) int64 {
+	if body.Limit == nil {
+		return 0
+	}
+	return *body.Limit
+}
+
+func (f *fakeAPI) AnomalyDetails(
+	_ context.Context,
+	id string,
+) (*unified.BillAnalysisAnomalyDetails, error) {
+	f.anomalyDetailCalls = append(f.anomalyDetailCalls, id)
+	if f.anomalyDetailErr != nil {
+		return nil, f.anomalyDetailErr
+	}
+	if f.anomalyDetails == nil {
+		return &unified.BillAnalysisAnomalyDetails{}, nil
+	}
+	if details := f.anomalyDetails[id]; details != nil {
+		return details, nil
+	}
+	return &unified.BillAnalysisAnomalyDetails{}, nil
 }
 
 func (f *fakeAPI) CurrencyCode(context.Context) (string, error) {
