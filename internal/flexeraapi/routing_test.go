@@ -78,3 +78,37 @@ func TestNewRoutesOptimaRequestsToTheZoneHost(t *testing.T) {
 		}
 	}
 }
+
+// The Optima routing option must leave budget requests on the gateway.
+func TestNewKeepsBudgetRequestsOnTheGateway(t *testing.T) {
+	hosts := map[Zone]string{
+		ZoneUS:   "api.flexera.com",
+		ZoneEU:   "api.flexera.eu",
+		ZoneAPAC: "api.flexera.au",
+	}
+	calls := map[string]func(context.Context, Client){
+		"budget index": func(ctx context.Context, c Client) { _, _ = c.BudgetIndex(ctx) },
+		"budget show":  func(ctx context.Context, c Client) { _, _ = c.BudgetShow(ctx, "budget") },
+	}
+	for zone, host := range hosts {
+		for name, call := range calls {
+			t.Run(string(zone)+" "+name, func(t *testing.T) {
+				transport := &recordingTransport{}
+				client, err := New(context.Background(), zone, 1,
+					flexera.OAuthConfig{RefreshToken: "test"}, &http.Client{Transport: transport})
+				if err != nil {
+					t.Fatalf("New: %v", err)
+				}
+				call(context.Background(), client)
+				if len(transport.requests) == 0 {
+					t.Fatal("no request sent")
+				}
+				for _, r := range transport.requests {
+					if r.URL.Host != host {
+						t.Errorf("host = %q, want %q (%s)", r.URL.Host, host, r.URL.Path)
+					}
+				}
+			})
+		}
+	}
+}
