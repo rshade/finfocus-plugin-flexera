@@ -37,7 +37,7 @@
 - `GetPluginInfo()` — Return capabilities ✓ Version, spec version, providers, implemented RPCs
 - `Supports()` — Check resource support ✓ Allowlist plus Flexera zone check
 - `GetActualCost()` — `costs/select` through the generated Flexera client
-- `GetProjectedCost()` — `forecasts/report` through the generated client, with linear extrapolation when that report has no amounts
+- `GetProjectedCost()` — 90-day `costs/select` for the descriptor `arn`, via `projectMonthly`. No `arn` returns FailedPrecondition
 - `GetPricingSpec()` — Return pricing details (NEW)
 
 **ObservabilityService** (observability/monitoring):
@@ -210,16 +210,16 @@ Live Flexera captures are still owner input. The RPCs call `internal/flexeraapi`
 #### B2: Implement GetProjectedCost() RPC - Cost Estimation (DONE)
 - **Files**: `internal/server/flexera_server.go`, `internal/flexera/client.go`
 - **Acceptance**:
-  - `GetProjectedCost()` returns estimated monthly cost
-  - Uses Flexera cost data for projection or returns $0 with note
-  - Handles unsupported resource types gracefully
+  - `GetProjectedCost()` returns estimated monthly cost for the descriptor `arn`
+  - Uses that resource's `costs/select` history, not a service-wide forecast
+  - No `arn`, and an unsupported type, return FailedPrecondition
   - Unit tests pass (mocked)
-  - **BLOCKED-ON-CREDENTIALS**: Requires Flexera API exploration
 - **Tasks**:
-  - ✓ `forecasts/report` is called through the generated client. Empty or failed reports fall back to a 90-day linear extrapolation
-  - ✓ `billing_detail` states that the figure is an estimate
-  - ✓ Unsupported types return 0 with a note
-  - ✓ Unit test covers the mock path
+  - ✓ `costs/select` is filtered on `resource_id` equal to the descriptor `arn`. `forecasts/report` is not called for one resource
+  - ✓ `billing_detail` names `costs/select` and the `resource_id` scope
+  - ✓ A missing `arn` or an unsupported type returns FailedPrecondition and does not query Flexera
+  - ✓ The opaque `id` is never a filter value
+  - ✓ Unit tests cover two arns, id-only, empty history, and the unsupported type
 
 #### B3: Implement GetPricingSpec() RPC (DONE)
 - **Files**: `internal/server/flexera_server.go`
@@ -408,7 +408,7 @@ A live call still needs credentials in the environment:
 | Blocker | Impact | Mitigation |
 |---------|--------|------------|
 | Live credentials | `make test-integration` skips until org id, OAuth credentials, and a billing center id are set | Unit tests use the generated client types and a fake `flexeraapi.Client` |
-| Forecast report empty | `forecasts/report` can return no `forecastAmounts` | Fall back to linear extrapolation of `costs/select` and say so in `billing_detail` |
+| Projected cost without an `arn` | Core's unary `GetProjectedCost` does not set `ResourceDescriptor.arn` | The plugin returns FailedPrecondition and core tries the next plugin. Do not filter on the opaque `id` |
 
 ---
 

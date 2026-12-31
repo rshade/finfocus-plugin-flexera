@@ -19,57 +19,6 @@ type dayWindow struct {
 	End   time.Time
 }
 
-func (s *FlexeraServer) forecastMonthly(
-	ctx context.Context,
-	filter *flexeraapi.FilterExpression,
-) (float64, bool, error) {
-	if s == nil || s.api == nil || len(s.billingCenterIDs) == 0 {
-		return 0, false, nil
-	}
-	now := time.Now().UTC()
-	start := time.Date(now.Year(), now.Month(), 1, 0, 0, 0, 0, time.UTC)
-	end := start.AddDate(0, 1, 0)
-	resp, err := s.api.ForecastReport(ctx, flexeraapi.ForecastRequest{
-		BillingCenterIDs: s.billingCenterIDs,
-		Dimensions:       []string{dimVendor, dimService},
-		StartAt:          start.Format("2006-01"),
-		EndAt:            end.Format("2006-01"),
-		Granularity:      "month",
-		LookbackPeriod:   forecastLookbackMonths,
-		Metric:           s.costMetric(),
-		Filter:           filter,
-	})
-	if err != nil {
-		return 0, false, err
-	}
-	return sumForecast(resp), forecastHasAmounts(resp), nil
-}
-
-func forecastHasAmounts(resp *flexeraapi.ForecastResponse) bool {
-	if resp == nil {
-		return false
-	}
-	for _, segment := range resp.Segments {
-		if len(segment.ForecastAmounts) > 0 {
-			return true
-		}
-	}
-	return false
-}
-
-func sumForecast(resp *flexeraapi.ForecastResponse) float64 {
-	if resp == nil {
-		return 0
-	}
-	var total float64
-	for _, segment := range resp.Segments {
-		for _, amount := range segment.ForecastAmounts {
-			total += amount
-		}
-	}
-	return total
-}
-
 func (s *FlexeraServer) costMetric() string {
 	if s != nil && s.metric != "" {
 		return s.metric

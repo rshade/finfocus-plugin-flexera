@@ -21,9 +21,10 @@ id is in that page's URL. The same id is the `id` field from
 
 ## Why is projected cost different from the Flexera forecast screen?
 
-`GetProjectedCost` sums `forecastAmounts` for the current month. If that
-report is empty or fails, the plugin falls back to a 90-day linear
-extrapolation of `costs/select`. `billing_detail` says which method ran.
+`GetProjectedCost` does not call `forecasts/report`. It extrapolates that
+resource's own `costs/select` history, filtered on `resource_id` equal to
+the descriptor `arn`. The Flexera forecast screen is a wider scope, so the
+two numbers differ. `billing_detail` names the `costs/select` scope.
 
 ## Does the plugin allocate cost to a billing center from tags?
 

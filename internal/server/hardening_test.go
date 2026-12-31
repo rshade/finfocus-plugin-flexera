@@ -52,7 +52,11 @@ func actualRequest() *pbc.GetActualCostRequest {
 
 func projectedRequest() *pbc.GetProjectedCostRequest {
 	return &pbc.GetProjectedCostRequest{
-		Resource: &pbc.ResourceDescriptor{ResourceType: "aws-ec2", Region: "us-east-1"},
+		Resource: &pbc.ResourceDescriptor{
+			ResourceType: "aws-ec2",
+			Region:       "us-east-1",
+			Arn:          "arn:aws:ec2:us-east-1:1:instance/i-deadline",
+		},
 	}
 }
 

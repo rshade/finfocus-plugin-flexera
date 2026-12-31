@@ -244,20 +244,31 @@ func TestParseResourceType(t *testing.T) {
 }
 
 func TestMapResourceDescriptorToID(t *testing.T) {
-	tests := []struct {
-		resourceType string
-		expected     string
-	}{
-		{"aws-ec2", "service/Amazon Web Services/AmazonEC2"},
-		{"azure-storage", "service/Microsoft Azure/Microsoft.Storage"},
-		{"gcp-compute-engine", "service/gcp/compute-engine"},
-		{"cloud-account", "vendor_account/*"},
-		{"unknown-type", ""},
+	const arnA = "arn:aws:ec2:us-east-1:1:instance/i-a"
+	const arnB = "arn:aws:ec2:us-east-1:1:instance/i-b"
+	const opaqueID = "urn:pulumi:stack::proj::aws:ec2/instance:Instance::web"
+	if got := mapResourceDescriptorToID(&pbc.ResourceDescriptor{
+		ResourceType: "aws-ec2", Arn: arnA, Id: opaqueID,
+	}); got != arnA {
+		t.Fatalf("arn with id = %q", got)
 	}
-	for _, test := range tests {
-		result := mapResourceDescriptorToID(&pbc.ResourceDescriptor{ResourceType: test.resourceType})
-		if result != test.expected {
-			t.Errorf("For resourceType '%s', expected ID '%s', got '%s'", test.resourceType, test.expected, result)
+	if got := mapResourceDescriptorToID(&pbc.ResourceDescriptor{
+		ResourceType: "aws-ec2", Arn: arnB,
+	}); got != arnB {
+		t.Fatalf("second arn = %q", got)
+	}
+	if got := mapResourceDescriptorToID(&pbc.ResourceDescriptor{
+		ResourceType: "aws-ec2", Id: opaqueID,
+	}); got != "" {
+		t.Fatalf("id without arn = %q", got)
+	}
+	if got := mapResourceDescriptorToID(&pbc.ResourceDescriptor{ResourceType: "aws-ec2"}); got != "" {
+		t.Fatalf("type only = %q", got)
+	}
+	for _, resourceType := range []string{"azure-storage", "gcp-compute", "cloud-account", "unknown-type"} {
+		got := mapResourceDescriptorToID(&pbc.ResourceDescriptor{ResourceType: resourceType})
+		if got != "" || strings.HasPrefix(got, "service/") {
+			t.Fatalf("%s mapped to %q", resourceType, got)
 		}
 	}
 }

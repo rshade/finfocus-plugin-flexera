@@ -34,8 +34,8 @@ process listens.
    `GET /bill-analysis/orgs/{orgId}/billing_centers`.
 
 Set one or more ids as a comma-separated `FLEXERA_BILLING_CENTER_IDS` value.
-Every `costs/select` and `forecasts/report` call sends them. The plugin does
-not accept a billing center as a filter.
+Every `costs/select` call sends them. The plugin does not accept a billing
+center as a filter, and it does not call `forecasts/report`.
 
 ## Credentials
 
