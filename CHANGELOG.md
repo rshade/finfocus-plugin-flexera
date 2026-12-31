@@ -1,5 +1,30 @@
 # Changelog
 
+## [0.1.3](https://github.com/rshade/finfocus-plugin-flexera/compare/v0.1.2...v0.1.3) (2026-12-31)
+
+
+### Features
+
+* **server:** return Flexera cost anomalies as recommendations ([#61](https://github.com/rshade/finfocus-plugin-flexera/issues/61)) ([1f7e224](https://github.com/rshade/finfocus-plugin-flexera/commit/1f7e2243576ce0768138a4461560abf4048fc363)), closes [#38](https://github.com/rshade/finfocus-plugin-flexera/issues/38)
+
+
+### Bug Fixes
+
+* **client:** route Bill Analysis and recommendation requests to the Optima host ([#58](https://github.com/rshade/finfocus-plugin-flexera/issues/58)) ([d24eb28](https://github.com/rshade/finfocus-plugin-flexera/commit/d24eb28f21d22ec059d1ed6aba0cd9ea272b1cb0))
+* **deps:** update github.com/flexera-public/unified-go-client digest to b1dc00e ([#49](https://github.com/rshade/finfocus-plugin-flexera/issues/49)) ([07ac6c4](https://github.com/rshade/finfocus-plugin-flexera/commit/07ac6c49626c18f8b7852239b3e8c1b7e9246b9f))
+* **server:** accept --port so FinFocus core can launch the plugin ([#56](https://github.com/rshade/finfocus-plugin-flexera/issues/56)) ([89ac9e5](https://github.com/rshade/finfocus-plugin-flexera/commit/89ac9e59f6070001cea52cb8f551f65626cace28))
+* **server:** project cost for the descriptor arn ([#59](https://github.com/rshade/finfocus-plugin-flexera/issues/59)) ([4e04709](https://github.com/rshade/finfocus-plugin-flexera/commit/4e04709163e5ddffa560ce4f535e6bb5016c63ad)), closes [#47](https://github.com/rshade/finfocus-plugin-flexera/issues/47)
+
+
+### Documentation
+
+* add the FinFocus logo to the README ([#48](https://github.com/rshade/finfocus-plugin-flexera/issues/48)) ([291f471](https://github.com/rshade/finfocus-plugin-flexera/commit/291f471044a47ea70426230495975eb1f1375159))
+* ITAM spike verdicts and OpenSpec proposals for [#44](https://github.com/rshade/finfocus-plugin-flexera/issues/44)-[#46](https://github.com/rshade/finfocus-plugin-flexera/issues/46) ([#54](https://github.com/rshade/finfocus-plugin-flexera/issues/54)) ([748b81d](https://github.com/rshade/finfocus-plugin-flexera/commit/748b81de88bd1997fc82048a63fa18f02512d2c3))
+* link FinFocus to finfocus.dev ([#51](https://github.com/rshade/finfocus-plugin-flexera/issues/51)) ([9d8485b](https://github.com/rshade/finfocus-plugin-flexera/commit/9d8485b3a99871bd7abdd4e58c0b16ac6789bde6))
+* link Flexera One and FinFocus from the README ([8855ced](https://github.com/rshade/finfocus-plugin-flexera/commit/8855ced4e38eea30526da27c2753817ce200d080))
+* link the FinFocus docs at finfocus.dev ([#32](https://github.com/rshade/finfocus-plugin-flexera/issues/32)) ([1233a43](https://github.com/rshade/finfocus-plugin-flexera/commit/1233a43a54c7f5fe3d0f1e60a81a46ee27304a8d))
+* park Bill Analysis contract commitments ([#60](https://github.com/rshade/finfocus-plugin-flexera/issues/60)) ([6d18050](https://github.com/rshade/finfocus-plugin-flexera/commit/6d180504885e3803df49e92da1bdf2b733612be3)), closes [#40](https://github.com/rshade/finfocus-plugin-flexera/issues/40)
+
 ## [0.1.2](https://github.com/rshade/finfocus-plugin-flexera/compare/v0.1.1...v0.1.2) (2026-10-06)
 
 
