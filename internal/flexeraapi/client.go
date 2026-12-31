@@ -181,7 +181,9 @@ func New(
 		return nil, RedactError(fmt.Errorf("validate oauth credentials: %w", credErr))
 	}
 
-	client, err := helper.NewOAuthClientWithResponses(authCfg)
+	// The OAuth constructor does not route Optima-hosted paths by itself.
+	client, err := helper.NewOAuthClientWithResponses(authCfg,
+		flexera.WithOptimaRouting(flexera.OptimaBaseURL(flxZone)))
 	if err != nil {
 		return nil, RedactError(fmt.Errorf("create oauth client: %w", err))
 	}

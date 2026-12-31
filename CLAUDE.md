@@ -134,6 +134,7 @@ The plugin uses the generated Flexera unified Go client (`github.com/flexera-pub
 - **Request validation**: `billing_center_ids` is required; `metrics`, `dimensions`, and `limit` are also required. Amount values in response are JSON float64 (safe for decimal).
 - **Day granularity**: Max 31 days per request; month granularity max 24 months. Format: YYYY-MM-DD for day, YYYY-MM for month.
 - **Currency**: Read from `settings/currency_code` endpoint; org-wide setting, not per-row.
+- **Optima routing**: `NewOAuthClientWithResponses` sends every request to the gateway host, so `flexeraapi.New` passes `WithOptimaRouting`. `/bill-analysis` and `/recommendations` go to `api.optima*.flexeraeng.com` with `Api-Version: 1.0`; budgets (`/finops-analytics`) stay on the gateway. Test host changes with a fake transport passed to `New`, because an `httptest` base URL hides the real host.
 - **Contract**: Request and response shapes come from `github.com/flexera-public/unified-go-client`. Captured JSON fixtures are not required. `costs/select` uses snake_case body fields. `forecasts/report` uses the generated `BillAnalysisReportRequestBody3` (`billingCenterIds`, `startAt`, `endAt`, `lookbackPeriod`, `forecastAmounts`).
 
 See `flexera-api-facts.md` in the PM research folder for the full API contract and implementation gaps.
