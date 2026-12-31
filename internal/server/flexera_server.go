@@ -46,7 +46,6 @@ const (
 	dimService             = "service"
 	dimRegion              = "region"
 	currencyCacheTTL       = 15 * time.Minute
-	forecastLookbackMonths = 3
 )
 
 // FlexeraServer implements finfocus.v1.CostSourceService.
@@ -267,7 +266,7 @@ func (s *FlexeraServer) selectCosts(
 	return rows, nil
 }
 
-// GetProjectedCost estimates a monthly cost from recent costs/select rows.
+// GetProjectedCost estimates a monthly cost from that resource's costs/select history.
 func (s *FlexeraServer) GetProjectedCost(
 	ctx context.Context,
 	req *pbc.GetProjectedCostRequest,
@@ -281,34 +280,22 @@ func (s *FlexeraServer) GetProjectedCost(
 		return nil, status.Error(codes.InvalidArgument, "resource descriptor is required")
 	}
 	if _, ok := billingForType(req.GetResource().GetResourceType()); !ok {
-		return &pbc.GetProjectedCostResponse{
-			Currency:      currencyUSD,
-			BillingDetail: "unsupported resource type; projection is 0",
-		}, nil
+		return nil, status.Errorf(
+			codes.FailedPrecondition,
+			"unsupported resource type %q",
+			req.GetResource().GetResourceType(),
+		)
 	}
 	resourceID := mapResourceDescriptorToID(req.GetResource())
-	filter, filterErr := costFilter(resourceID)
-	if filterErr == nil {
-		if forecasted, ok, forecastErr := s.forecastMonthly(ctx, filter); forecastErr == nil && ok {
-			currency, currencyErr := s.currencyCode(ctx)
-			if currencyErr != nil {
-				return nil, currencyErr
-			}
-			monthly := roundCurrency(forecasted, currency)
-			return &pbc.GetProjectedCostResponse{
-				UnitPrice:     monthly / daysPerMonth,
-				Currency:      currency,
-				CostPerMonth:  monthly,
-				BillingDetail: "sum of forecasts/report forecastAmounts for the current month. Estimates only.",
-			}, nil
-		}
+	if resourceID == "" {
+		return nil, status.Error(codes.FailedPrecondition, "resource arn is required to project billed cost")
 	}
 	end := time.Now().UTC()
 	start := end.Add(-time.Duration(projectionLookbackDays*hoursPerDay) * time.Hour)
 	actual, err := s.GetActualCost(ctx, &pbc.GetActualCostRequest{
-		ResourceId: mapResourceDescriptorToID(req.GetResource()),
-		Start:      timestamppb.New(start),
-		End:        timestamppb.New(end),
+		Arn:   resourceID,
+		Start: timestamppb.New(start),
+		End:   timestamppb.New(end),
 	})
 	if err != nil {
 		return nil, err
@@ -317,10 +304,11 @@ func (s *FlexeraServer) GetProjectedCost(
 	if code, currencyErr := s.currencyCode(ctx); currencyErr == nil && code != "" {
 		currency = code
 	}
+	const scope = "costs/select filtered on resource_id equal to the descriptor arn"
 	if len(actual.GetResults()) == 0 {
 		return &pbc.GetProjectedCostResponse{
 			Currency:      currency,
-			BillingDetail: "no historical cost rows; projection is 0",
+			BillingDetail: scope + "; no historical cost rows; projection is 0",
 		}, nil
 	}
 	dailyAverage, monthly := projectMonthly(actual.GetResults(), currency)
@@ -328,8 +316,8 @@ func (s *FlexeraServer) GetProjectedCost(
 		UnitPrice:    dailyAverage,
 		Currency:     currency,
 		CostPerMonth: monthly,
-		BillingDetail: "forecasts/report returned no amounts; linear extrapolation of daily " +
-			s.costMetric() + " over the lookback window. Estimates only.",
+		BillingDetail: scope + "; linear extrapolation of daily " + s.costMetric() +
+			" over the lookback window. Estimates only.",
 	}, nil
 }
 
@@ -476,21 +464,7 @@ func mapResourceDescriptorToID(r *pbc.ResourceDescriptor) string {
 	if r == nil {
 		return ""
 	}
-	if bill, ok := billingForType(r.GetResourceType()); ok {
-		return fmt.Sprintf("service/%s/%s", bill.Vendor, bill.Service)
-	}
-	parts := strings.Split(r.GetResourceType(), "-")
-	if len(parts) >= 1 {
-		switch parts[0] {
-		case providerAWS, providerAzure, providerGCP:
-			return fmt.Sprintf("service/%s/%s", parts[0], strings.Join(parts[1:], "-"))
-		case "cloud":
-			if len(parts) >= pair && parts[1] == "account" {
-				return "vendor_account/*"
-			}
-		}
-	}
-	return ""
+	return strings.TrimSpace(r.GetArn())
 }
 
 var _ pbc.CostSourceServiceServer = (*FlexeraServer)(nil)

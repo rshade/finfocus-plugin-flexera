@@ -2,12 +2,15 @@ package server
 
 import (
 	"context"
+	"strings"
 	"testing"
 	"time"
 
 	unified "github.com/flexera-public/unified-go-client"
 	"github.com/rshade/finfocus-plugin-flexera/internal/flexeraapi"
 	pbc "github.com/rshade/finfocus-spec/sdk/go/proto/finfocus/v1"
+	"google.golang.org/grpc/codes"
+	"google.golang.org/grpc/status"
 	"google.golang.org/protobuf/types/known/timestamppb"
 )
 
@@ -233,24 +236,27 @@ func TestGetActualCostRequiresBillingCenters(t *testing.T) {
 	}
 }
 
-func TestGetProjectedCostExtrapolates(t *testing.T) {
-	api := &fakeAPI{
-		currency: "USD",
-		rows: []flexeraapi.CostRow{
-			{
-				Timestamp: time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC),
-				Metrics:   map[string]float64{defaultCostMetric: 10},
-			},
-			{
-				Timestamp: time.Date(2026, 1, 2, 0, 0, 0, 0, time.UTC),
-				Metrics:   map[string]float64{defaultCostMetric: 20},
-			},
+func projectedRows() []flexeraapi.CostRow {
+	return []flexeraapi.CostRow{
+		{
+			Timestamp: time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC),
+			Metrics:   map[string]float64{defaultCostMetric: 10},
+		},
+		{
+			Timestamp: time.Date(2026, 1, 2, 0, 0, 0, 0, time.UTC),
+			Metrics:   map[string]float64{defaultCostMetric: 20},
 		},
 	}
+}
+
+func TestGetProjectedCostExtrapolates(t *testing.T) {
+	api := &fakeAPI{currency: "USD", rows: projectedRows(), forecastAmounts: []float64{999}}
 	srv := newTestServer(t, "nam")
 	srv.UseCostAPI(api, []string{"bc-1"}, "")
+	const arn = "arn:aws:ec2:us-east-1:1:instance/i-web"
+	const opaqueID = "urn:pulumi:stack::proj::aws:ec2/instance:Instance::web"
 	resp, err := srv.GetProjectedCost(context.Background(), &pbc.GetProjectedCostRequest{
-		Resource: &pbc.ResourceDescriptor{ResourceType: "aws-ec2"},
+		Resource: &pbc.ResourceDescriptor{ResourceType: "aws-ec2", Id: opaqueID, Arn: arn},
 	})
 	if err != nil {
 		t.Fatalf("GetProjectedCost: %v", err)
@@ -258,40 +264,78 @@ func TestGetProjectedCostExtrapolates(t *testing.T) {
 	if resp.GetCostPerMonth() != 450 || resp.GetUnitPrice() != 15 {
 		t.Fatalf("projection = %+v", resp)
 	}
-	if resp.GetBillingDetail() == "" {
-		t.Fatal("expected methodology in billing_detail")
+	detail := resp.GetBillingDetail()
+	if !strings.Contains(detail, "costs/select") || !strings.Contains(detail, "resource_id") {
+		t.Fatalf("billing_detail = %q", detail)
 	}
-	if api.calls[0].Filter == nil || api.calls[0].Filter.Type != "and" {
-		t.Fatalf("expected service filter, got %+v", api.calls[0].Filter)
+	if len(api.forecastRequests) != 0 {
+		t.Fatalf("forecast calls = %d", len(api.forecastRequests))
+	}
+	if len(api.calls) == 0 {
+		t.Fatal("expected costs/select calls")
+	}
+	for _, call := range api.calls {
+		got := equalFilterValues(call.Filter)
+		if got["resource_id"] != arn || got["service"] != "" || got["vendor"] != "" {
+			t.Fatalf("filter = %v", got)
+		}
+		if strings.Contains(filterText(call.Filter), opaqueID) {
+			t.Fatalf("filter used the opaque id: %+v", call.Filter)
+		}
 	}
 }
 
-func TestGetProjectedCostUsesForecastReport(t *testing.T) {
-	api := &fakeAPI{currency: "USD", forecastAmounts: []float64{10, 20.5}}
+func TestGetProjectedCostUsesEachArn(t *testing.T) {
+	api := &fakeAPI{currency: "USD", rows: projectedRows()}
+	srv := newTestServer(t, "nam")
+	srv.UseCostAPI(api, []string{"bc-1"}, "")
+	arns := []string{
+		"arn:aws:ec2:us-east-1:1:instance/i-a",
+		"arn:aws:ec2:us-east-1:1:instance/i-b",
+	}
+	seen := map[string]bool{}
+	for _, arn := range arns {
+		if _, err := srv.GetProjectedCost(context.Background(), &pbc.GetProjectedCostRequest{
+			Resource: &pbc.ResourceDescriptor{ResourceType: "aws-ec2", Arn: arn},
+		}); err != nil {
+			t.Fatalf("GetProjectedCost %s: %v", arn, err)
+		}
+	}
+	for _, call := range api.calls {
+		if id := equalFilterValues(call.Filter)["resource_id"]; id != "" {
+			seen[id] = true
+		}
+	}
+	if !seen[arns[0]] || !seen[arns[1]] || seen[arns[0]] && len(seen) < 2 {
+		t.Fatalf("resource filters = %v", seen)
+	}
+}
+
+func TestGetProjectedCostIDWithoutArn(t *testing.T) {
+	api := &fakeAPI{currency: "USD", rows: projectedRows(), forecastAmounts: []float64{10}}
+	srv := newTestServer(t, "nam")
+	srv.UseCostAPI(api, []string{"bc-1"}, "")
+	const opaqueID = "urn:pulumi:stack::proj::aws:ec2/instance:Instance::web"
+	_, err := srv.GetProjectedCost(context.Background(), &pbc.GetProjectedCostRequest{
+		Resource: &pbc.ResourceDescriptor{ResourceType: "aws-ec2", Id: opaqueID},
+	})
+	if status.Code(err) != codes.FailedPrecondition {
+		t.Fatalf("code = %s, err = %v", status.Code(err), err)
+	}
+	if len(api.calls) != 0 || len(api.forecastRequests) != 0 {
+		t.Fatalf("calls = %d forecasts = %d", len(api.calls), len(api.forecastRequests))
+	}
+}
+
+func TestGetProjectedCostNoRows(t *testing.T) {
+	api := &fakeAPI{currency: "EUR"}
 	srv := newTestServer(t, "nam")
 	srv.UseCostAPI(api, []string{"bc-1"}, "")
 	resp, err := srv.GetProjectedCost(context.Background(), &pbc.GetProjectedCostRequest{
-		Resource: &pbc.ResourceDescriptor{ResourceType: "aws-ec2"},
-	})
-	if err != nil {
-		t.Fatalf("GetProjectedCost: %v", err)
-	}
-	if resp.GetCostPerMonth() != 30.5 || len(api.calls) != 0 {
-		t.Fatalf("projection = %+v calls = %d", resp, len(api.calls))
-	}
-	if len(api.forecastRequests) != 1 || api.forecastRequests[0].Granularity != "month" {
-		t.Fatalf("forecast request = %+v", api.forecastRequests)
-	}
-	if api.forecastRequests[0].Metric != defaultCostMetric ||
-		api.forecastRequests[0].LookbackPeriod != forecastLookbackMonths {
-		t.Fatalf("forecast request = %+v", api.forecastRequests[0])
-	}
-}
-
-func TestGetProjectedCostUnsupported(t *testing.T) {
-	srv := newTestServer(t, "nam")
-	resp, err := srv.GetProjectedCost(context.Background(), &pbc.GetProjectedCostRequest{
-		Resource: &pbc.ResourceDescriptor{ResourceType: "k8s-pod"},
+		Resource: &pbc.ResourceDescriptor{
+			ResourceType: "aws-ec2",
+			Arn:          "arn:aws:ec2:us-east-1:1:instance/i-new",
+		},
 	})
 	if err != nil {
 		t.Fatalf("GetProjectedCost: %v", err)
@@ -299,6 +343,45 @@ func TestGetProjectedCostUnsupported(t *testing.T) {
 	if resp.GetCostPerMonth() != 0 {
 		t.Fatalf("cost = %v", resp.GetCostPerMonth())
 	}
+	detail := resp.GetBillingDetail()
+	if !strings.Contains(detail, "costs/select") || !strings.Contains(detail, "resource_id") ||
+		!strings.Contains(detail, "no ") {
+		t.Fatalf("billing_detail = %q", detail)
+	}
+}
+
+func TestGetProjectedCostUnsupported(t *testing.T) {
+	api := &fakeAPI{currency: "USD", forecastAmounts: []float64{10}}
+	srv := newTestServer(t, "nam")
+	srv.UseCostAPI(api, []string{"bc-1"}, "")
+	_, err := srv.GetProjectedCost(context.Background(), &pbc.GetProjectedCostRequest{
+		Resource: &pbc.ResourceDescriptor{ResourceType: "k8s-pod", Arn: "arn:example:pod"},
+	})
+	if status.Code(err) != codes.FailedPrecondition {
+		t.Fatalf("code = %s, err = %v", status.Code(err), err)
+	}
+	if len(api.calls) != 0 || len(api.forecastRequests) != 0 {
+		t.Fatal("unsupported type queried Flexera")
+	}
+}
+
+func filterText(filter *flexeraapi.FilterExpression) string {
+	if filter == nil {
+		return ""
+	}
+	parts := []string{filter.Type}
+	if filter.Dimension != nil {
+		parts = append(parts, *filter.Dimension)
+	}
+	if filter.Value != nil {
+		parts = append(parts, *filter.Value)
+	}
+	if filter.Expressions != nil {
+		for i := range *filter.Expressions {
+			parts = append(parts, filterText(&(*filter.Expressions)[i]))
+		}
+	}
+	return strings.Join(parts, " ")
 }
 
 func TestRoundCurrency(t *testing.T) {

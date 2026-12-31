@@ -49,9 +49,9 @@ This is a gRPC plugin that implements the CostSource service from `finfocus-spec
 - `DismissRecommendation` calls `OptimaRecommendationsRecommendationsUpdateStatus` (`rejected`, or `snoozed` when `expires_at` is set) and records the id in process. A later `GetRecommendations` in the same process honors that dismissal. A 2xx is success; the generated response has no success body. A missing Flexera client returns FailedPrecondition, the same as the cost RPCs.
 - `GetBudgets` is read-only and reports a monthly limit. The report window is the current month inside `YearMonths`, or the current month when that list is empty. The limit is the sum of that month's report `budgetAmount` rows, or the sum of each segment's `budgetAmounts` entry for that month when the report has none. When `include_status` is true, status spend is the sum of that month's `spendAmount`. The call path does not create, update, or delete budgets. A missing client returns FailedPrecondition.
 - `Supports` allows `aws-ec2`, `aws-s3`, `aws-rds`, `azure-vm`, `azure-storage`, `gcp-compute`, and `gcp-storage`, plus the Pulumi tokens that normalize to those ids (`aws:ec2/instance:Instance`, `azure-native:compute:VirtualMachine`, `gcp:compute/instance:Instance`, and the other tokens in `billingTables`). A token is matched before `providerMatches`, which still sees the literal id. A descriptor region of `nam`, `eu`, or `apac` (including `north-america`, `europe`, and `asia-pacific`) must match the plugin's configured Flexera zone. Cloud regions such as `us-east-1` are accepted.
-- A mapped type with no cloud resource id is queried as `service/<Cloud Vendor>/<Service>` using Flexera's published dimension values (`Amazon Web Services`/`AmazonEC2`, `Microsoft Azure`/`Microsoft.Compute`, `Google`/`Compute Engine`, and the matching storage and database values). Unknown tokens such as `aws:iam/role:Role` are declined.
+- Unknown tokens such as `aws:iam/role:Role` are declined. `GetProjectedCost` does not turn a mapped type into `service/<vendor>/<service>`.
 - `GetActualCost` calls `CostsSelect` (`BillAnalysisCostsSelectWithResponse`) with `billing_center_ids`, an `equal` filter, day windows of at most 31 days, and a `tag_<key>` dimension for each configured billing-center tag key. Currency comes from `BillAnalysisCurrencySettingShowWithResponse` and is cached for 15 minutes. Each row is rounded to the currency minor unit. A row with no tag values still uses `defaultBillingCenter` when that is set.
-- `GetProjectedCost` calls `ForecastReport` (`BillAnalysisForecastsReportWithResponse`) for the current month. The monthly figure is the sum of `forecastAmounts`. If that report returns no amounts or fails, the plugin falls back to a 90-day linear extrapolation of `costs/select`. `main` builds the client from `FLEXERA_REFRESH_TOKEN` or `FLEXERA_CLIENT_ID` plus `FLEXERA_CLIENT_SECRET`. The legacy HTTP client in `internal/flexera` is not used for these RPCs.
+- `GetProjectedCost` projects one resource from a 90-day `costs/select` history filtered on `resource_id` equal to the descriptor `arn`, using the same windowing as `GetActualCost` and `projectMonthly`. It does not call `forecasts/report` and it does not read the opaque `id`. No `arn`, or an unsupported type, returns `FailedPrecondition` and does not query Flexera. `main` builds the client from `FLEXERA_REFRESH_TOKEN` or `FLEXERA_CLIENT_ID` plus `FLEXERA_CLIENT_SECRET`. The legacy HTTP client in `internal/flexera` is not used for these RPCs.
 
 ## Key Implementation Details
 
@@ -93,7 +93,7 @@ Uses `cost_amortized_unblended_adj` as the primary cost metric for accurate cost
 
 ### Cost Projections
 
-`GetProjectedCost` calculates trends from historical cost data and projects future costs. This leverages Flexera's cost analytics capabilities.
+`GetProjectedCost` extrapolates the descriptor `arn`'s own `costs/select` history. It does not forecast the cloud service.
 
 ### Error Handling
 
@@ -108,7 +108,7 @@ Uses `cost_amortized_unblended_adj` as the primary cost metric for accurate cost
 
 ### Cost calculation
 
-`GetActualCost` rounds each `costs/select` metric to the currency minor unit (2 digits by default, 0 for JPY/KRW/VND, 3 for BHD/KWD/OMR). `GetProjectedCost` prefers the sum of `forecastAmounts` from `forecasts/report`. The fallback sums rounded `costs/select` rows as minor units over a 90-day lookback, divides by the number of rows, multiplies by 30, and applies a trend when there are at least 30 points. `billing_detail` says which method produced the figure.
+`GetActualCost` rounds each `costs/select` metric to the currency minor unit (2 digits by default, 0 for JPY/KRW/VND, 3 for BHD/KWD/OMR). `GetProjectedCost` sums those rounded rows as minor units over a 90-day lookback for the descriptor `arn`, divides by the number of rows, multiplies by 30, and applies a trend when there are at least 30 points. `billing_detail` names `costs/select` and the `resource_id` scope. No rows stays a zero for that resource.
 
 ### Testing
 
@@ -117,6 +117,7 @@ Uses `cost_amortized_unblended_adj` as the primary cost metric for accurate cost
 ### Troubleshooting
 
 - Cost RPCs return FailedPrecondition when the unified client or `billingCenterIds` is missing.
+- `GetProjectedCost` also returns FailedPrecondition when the descriptor has no `arn` or the type is not supported. That error is what FinFocus core treats as a miss, so it tries the next plugin. A `$0` success does not.
 - `GetRecommendations`, `DismissRecommendation`, and `GetBudgets` return FailedPrecondition when the unified client is missing.
 - `FLEXERA_ORG_ID` must be numeric for `flexeraapi.New`.
 - A descriptor region of `eu` against a plugin configured for `nam` makes `Supports` return false. Cloud regions such as `us-east-1` do not.

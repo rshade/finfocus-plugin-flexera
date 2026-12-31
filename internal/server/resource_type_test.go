@@ -126,38 +126,35 @@ func TestGetPricingSpecDeclinesUnknownToken(t *testing.T) {
 	}
 }
 
-func TestProjectedCostFilterUsesFlexeraBillingValues(t *testing.T) {
+func TestProjectedCostFiltersResourceNotService(t *testing.T) {
 	fixture := loadBillingFixture(t)
-	var row struct {
-		ID      string
-		Literal string
-		Vendor  string
-		Service string
-	}
+	resourceType := ""
+	var vendor, service string
 	for _, item := range fixture.Rows {
 		if item.ID == "aws:ec2/instance:Instance" {
-			row.ID = item.ID
-			row.Vendor = item.Vendor
-			row.Service = item.Service
+			resourceType = item.ID
+			vendor = item.Vendor
+			service = item.Service
 		}
 	}
-	if row.ID == "" {
+	if resourceType == "" || vendor == "" || service == "" {
 		t.Fatal("fixture is missing aws:ec2/instance:Instance")
 	}
-	api := &fakeAPI{currency: "USD", forecastAmounts: []float64{12}}
+	api := &fakeAPI{currency: "USD", rows: projectedRows(), forecastAmounts: []float64{12}}
 	srv := newTestServer(t, "nam")
 	srv.UseCostAPI(api, []string{"bc-1"}, "")
+	const arn = "arn:aws:ec2:us-east-1:1:instance/i-from-token"
 	if _, err := srv.GetProjectedCost(context.Background(), &pbc.GetProjectedCostRequest{
-		Resource: &pbc.ResourceDescriptor{ResourceType: row.ID},
+		Resource: &pbc.ResourceDescriptor{ResourceType: resourceType, Arn: arn},
 	}); err != nil {
 		t.Fatalf("GetProjectedCost: %v", err)
 	}
-	if len(api.forecastRequests) != 1 {
-		t.Fatalf("forecast calls = %d", len(api.forecastRequests))
+	if len(api.forecastRequests) != 0 || len(api.calls) == 0 {
+		t.Fatalf("forecasts = %d calls = %d", len(api.forecastRequests), len(api.calls))
 	}
-	got := equalFilterValues(api.forecastRequests[0].Filter)
-	if got["vendor"] != row.Vendor || got["service"] != row.Service {
-		t.Fatalf("filter = %v, fixture vendor %q service %q", got, row.Vendor, row.Service)
+	got := equalFilterValues(api.calls[0].Filter)
+	if got["resource_id"] != arn || got["vendor"] == vendor || got["service"] == service {
+		t.Fatalf("filter = %v", got)
 	}
 }
 

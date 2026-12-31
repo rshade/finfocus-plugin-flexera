@@ -10,7 +10,7 @@ This plugin integrates [Flexera One](https://www.flexera.com/products/flexera-on
 ## Capabilities
 
 - **Actual cost** from `costs/select`, filtered by resource id, in day windows of at most 31 days
-- **Projected cost** from `forecasts/report` on the generated Flexera client, with linear extrapolation when that report has no amounts
+- **Projected cost** from that resource's own `costs/select` history, filtered on `resource_id` equal to the descriptor `arn`
 - **Multi-cloud support** for AWS, Azure, GCP, and other cloud providers
 - **Regional deployment** support for NAM, EU, and APAC regions
 - **Rule-based dimensions** for custom cost allocation and chargeback
@@ -140,7 +140,7 @@ system assigns, and prints `PORT=<n>` on stdout once bound.
 | `GetPluginInfo` | Version, spec version, providers, implemented RPCs |
 | `Supports` | Allowlist below. A `nam`/`eu`/`apac` region must match plugin config |
 | `GetActualCost` | `costs/select` via the unified Flexera client |
-| `GetProjectedCost` | `forecasts/report` for the current month. Extrapolates `costs/select` when the report is empty |
+| `GetProjectedCost` | 90-day `costs/select` history for the descriptor `arn`, extrapolated with `projectMonthly`. No `arn` or an unsupported type returns `FailedPrecondition` |
 | `GetPricingSpec` | Billed-cost metadata. `rate_per_unit` is 0 |
 | `GetRecommendations` | Optima recommendations index. Savings is the impact. Dismissed and snoozed rows are omitted unless `include_dismissed` is true |
 | `DismissRecommendation` | Optima status update plus in-process dismissal |
@@ -153,8 +153,9 @@ system assigns, and prints `PORT=<n>` on stdout once bound.
 - Queries use day granularity, split into 31-day windows, and reject ranges longer than 24 months.
 - Amounts are JSON floats rounded to the currency minor unit. Rows are not summed as raw floats.
 - HTTP 202 with rows is accepted. HTTP 202 with no rows, or a truncated result, is an error.
-- Projection uses the generated `forecasts/report` model. It does not depend on captured JSON fixtures.
-- When `forecasts/report` returns no amounts, projection falls back to a local trend from `costs/select`.
+- Projection filters `costs/select` on `resource_id` equal to the descriptor `arn`. It does not call `forecasts/report`, and it does not use the opaque `id`.
+- `billing_detail` names that `costs/select` source and the `resource_id` scope. No rows is a zero for that resource, not a service total.
+- A descriptor with no `arn`, and an unsupported type, return `FailedPrecondition` so FinFocus core can try another plugin. A successful zero does not.
 
 Live integration test:
 
